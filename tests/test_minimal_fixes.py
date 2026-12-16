@@ -68,3 +68,26 @@ def test_crash_guard_zero_capital_returns_none():
     lps = [{"capitalUSD": 0.0, "floorAPR": 0.0}]
     assert solver.solve_candidate(_inst([{"q": 1.0, "p_min": None, "p_max": 1e9}], lps),
                                             fee=0.003, opts=OPTS) is None
+
+
+# CAPITAL-SCALE: the historical replay can start the pool with a share of the capital
+def test_seed_inventory_scale():
+    import run_multibin
+    lps = [{"capitalUSD": 1000.0, "floorAPR": 0.0}, {"capitalUSD": 3000.0, "floorAPR": 0.0}]
+    full = run_multibin.seed_inventory(lps, 2000.0)
+    assert [(l["x"], l["y"], l["capitalUSD"]) for l in full] == [(0.25, 500.0, 1000.0), (0.75, 1500.0, 3000.0)]
+    half = run_multibin.seed_inventory(lps, 2000.0, 0.5)
+    assert [(l["x"], l["y"], l["capitalUSD"]) for l in half] == [(0.125, 250.0, 500.0), (0.375, 750.0, 1500.0)]
+    assert run_multibin.pool_value(half, 2000.0) == 0.5 * run_multibin.pool_value(full, 2000.0)
+
+
+def test_smaller_pool_clears_less_when_inventory_binds():
+    # ten buyers of 1 unit each; a pool holding 4 units can deliver only 4
+    users = [{"q": 1.0, "p_min": None, "p_max": 2100.0} for _ in range(10)]
+    opts = {"binSeconds": 600, "secondsPerYear": 31536000}
+    def run(scale):
+        import run_multibin
+        lps = run_multibin.seed_inventory([{"capitalUSD": 40000.0, "floorAPR": 0.0}], 2000.0, scale)   # 10 units at scale 1
+        return solver.solve_candidate({"users": users, "lps": lps, "p0": 2000.0, "price": 2000.0, "fee": 0.001,
+                                       "opts": opts}, 0.001, None, opts)["kept_volume"]
+    assert run(1.0) == 10.0 and run(0.4) == 4.0

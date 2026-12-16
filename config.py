@@ -88,6 +88,12 @@ OUTPUT_CSV = "summary.csv"
 # False reproduces the legacy per-bin 50/50 restrike at the previous price.
 CARRY_INVENTORY = True
 
+# CAPITAL-SCALE (historical replay with CARRY_INVENTORY): the pool starts with this share of the capital
+# found in the three Uniswap pools at the first bin, split 50/50 at the first price. 1.0 = all of it
+# (the behaviour before this setting existed). Below 1.0 the replay shows how much of the same flow a
+# smaller pool clears; the per-bin columns opt_x and opt_y record the pool's inventory after each bin.
+HIST_CAPITAL_SCALE = 1.0
+
 # JCB-SIMPLE-1: how the sweep picks the winning (price, fee).
 #   "jcb"    -> Joint Clearing Bargain score z = m^p * (1 - r^2)^q (Videira 2026,
 #               SSRN 7107418, eqs. 1 and 3), attainments normalized per bin.
@@ -95,6 +101,19 @@ CARRY_INVENTORY = True
 OBJECTIVE = "jcb"
 JCB_P_PRICE_ON = 0.76    # price and fee both swept (preprint, section 4)
 JCB_P_PRICE_OFF = 0.60   # fee is the only instrument (single-price grid)
+
+# ZERO-FLOOR: the lower end of each attainment's [0, 1] band is "do nothing" (zero fee income for providers,
+# zero executed flow for users); the top is the best feasible candidate of the bin. A candidate worse than
+# doing nothing scores 0 on that side, and no candidate can stretch the scale. False reproduces the earlier
+# per-bin min-max band (worst to best candidate).
+JCB_ZERO_FLOOR = True
+
+# X-FEE-P0: the providers' attainment x is the FEE income valued at the previous-bin price P0
+# (fee x executed volume x P0), the same price the users' attainment y (executed flow x P0) uses. A candidate
+# price then cannot raise x by itself: x depends only on which orders execute and at which fee. False
+# reproduces the earlier x = the providers' inventory change valued at P0 (lp_excess_p0), the behaviour
+# before this change.
+JCB_X_FEE_P0 = True
 
 ### Liquidity Drift Filter (Historical Mode)
 

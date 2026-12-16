@@ -2,13 +2,18 @@
 
 VeltoraCore is an approved lab of [LF Decentralized Trust](https://lf-decentralized-trust-labs.github.io/labs/approved/VeltoraCore.html).
 
-## Initial committers
+## Maintainers
 
 | GitHub | Role |
 |---|---|
 | [@henrique-videira](https://github.com/henrique-videira) | Maintainer |
-| [@begrossi](https://github.com/begrossi) | Maintainer |
 | [@raijoma123](https://github.com/raijoma123) | Maintainer |
+
+## Emeritus maintainers
+
+| GitHub | Role |
+|---|---|
+| [@begrossi](https://github.com/begrossi) | Initial committer |
 
 ## Contributing
 
