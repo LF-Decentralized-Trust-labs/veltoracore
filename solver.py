@@ -197,6 +197,8 @@ def solve_execution_once(inst, fee, time_limit=None):
         # JCB-SIMPLE-1: provider revenue above the do-nothing position, both valued
         # at the frozen previous-bin price P0 (same baseline for every candidate).
         "lp_excess_p0": (y1 + x1 * P0) - (y0 + x0 * P0),
+        # X-FEE-P0: provider fee income valued at the previous-bin price P0 (fee x executed volume x P0).
+        "lp_fee_p0": kept_volume * P0 * fee,
         "x0": x0,
         "x1": x1,
         "y0": y0,
@@ -273,23 +275,36 @@ def jcb_score(x, y, p, q=None):
     return (m ** p) * (max(0.0, 1.0 - r * r) ** q)
 
 
-def jcb_select(cands, p):
-    """Pick the candidate with the highest JCB score. Per bin, each attainment is
-    mapped to [0, 1] by its worst and best value over the feasible candidates
-    (Kalai-Smorodinsky normalization): providers x = lp_excess_p0, users y =
-    kept_volume_P0 (executed flow at the frozen price). An attainment that is equal
-    for every candidate cannot discriminate and is set to 1. Ties: first in sweep order."""
+def jcb_select(cands, p, zero_floor=None, x_fee_p0=None):
+    """Pick the candidate with the highest JCB score. Per bin, each attainment is mapped
+    to [0, 1]: providers x = lp_fee_p0 (fee income valued at the frozen previous-bin price P0;
+    X-FEE-P0, config.JCB_X_FEE_P0; False = lp_excess_p0, the inventory change at P0), users
+    y = kept_volume_P0 (executed flow at the frozen price). Ties: first in sweep order.
+    ZERO-FLOOR (default, config.JCB_ZERO_FLOOR): the lower end is "do nothing" (0) and the
+    top is the best feasible value, v / best clipped to [0, 1]; when no candidate beats doing
+    nothing on a side, that side cannot discriminate: a candidate at exactly 0 gets 1 and one
+    below 0 gets 0. zero_floor=False: the earlier min-max band (worst to best over the feasible
+    candidates, Kalai-Smorodinsky normalization; an attainment equal for every candidate is 1)."""
     if not cands:
         return None
     q = jcb_q(p)
+    if zero_floor is None:
+        from config import JCB_ZERO_FLOOR as zero_floor
 
     def norm(vals):
+        if zero_floor:
+            top = max(vals)
+            if top <= 0.0:
+                return [1.0 if v == 0.0 else 0.0 for v in vals]
+            return [min(1.0, max(0.0, v / top)) for v in vals]
         lo, hi = min(vals), max(vals)
         if hi - lo <= 1e-12 * max(1.0, abs(hi)):
             return [1.0] * len(vals)
         return [(v - lo) / (hi - lo) for v in vals]
 
-    xs = norm([float(s["lp_excess_p0"]) for s in cands])
+    if x_fee_p0 is None:
+        from config import JCB_X_FEE_P0 as x_fee_p0
+    xs = norm([float(s["lp_fee_p0" if x_fee_p0 else "lp_excess_p0"]) for s in cands])
     ys = norm([float(s["kept_volume_P0"]) for s in cands])
     best_i, best_z = 0, float("-inf")
     for i, (x, y) in enumerate(zip(xs, ys)):
@@ -298,7 +313,9 @@ def jcb_select(cands, p):
             best_i, best_z = i, z
     best = cands[best_i]
     best.update({"jcb_p": p, "jcb_q": q, "jcb_score": best_z,
-                 "jcb_x": xs[best_i], "jcb_y": ys[best_i], "jcb_candidates": len(cands)})
+                 "jcb_x": xs[best_i], "jcb_y": ys[best_i], "jcb_candidates": len(cands),
+                 "jcb_floor": ("zero" if zero_floor else "minmax"),
+                 "jcb_x_source": ("lp_fee_p0" if x_fee_p0 else "lp_excess_p0")})
     return best
 
 

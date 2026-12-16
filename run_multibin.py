@@ -31,9 +31,11 @@ def initial_reserves(total_cap_usd, P0):
 # --------------------------------------------------
 # CARRY-1 helpers: persistent per-LP inventory and mark-to-market value
 # --------------------------------------------------
-def seed_inventory(lps, P):
-    """Split each LP's USD capital 50/50 at price P, once, at the first bin."""
-    return [dict(lp, x=float(lp["capitalUSD"]) / 2.0 / P, y=float(lp["capitalUSD"]) / 2.0)
+def seed_inventory(lps, P, scale=1.0):
+    """Split each LP's USD capital 50/50 at price P, once, at the first bin.
+    scale (CAPITAL-SCALE): the share of each LP's capital the pool starts with; 1.0 = all of it."""
+    return [dict(lp, capitalUSD=float(lp["capitalUSD"]) * scale,
+                 x=float(lp["capitalUSD"]) * scale / 2.0 / P, y=float(lp["capitalUSD"]) * scale / 2.0)
             for lp in lps]
 
 def pool_value(lps, P):
@@ -322,7 +324,7 @@ def main():
 
             if CARRY_INVENTORY:
                 if carried_lps is None:
-                    carried_lps = seed_inventory(inst["lps"], P0_opt)
+                    carried_lps = seed_inventory(inst["lps"], P0_opt, HIST_CAPITAL_SCALE)   # CAPITAL-SCALE
                     V_prev = pool_value(carried_lps, P0_opt)
                 inst["lps"] = carried_lps
 
